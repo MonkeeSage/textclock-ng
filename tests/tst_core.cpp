@@ -1,11 +1,21 @@
 // SPDX-License-Identifier: MIT
 #include "options.h"
 #include "placement.h"
+#include "singleinstance.h"
 #include "timeformatter.h"
 
+#include <QFile>
 #include <QLocale>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QTimeZone>
+
+#include <csignal>
+
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 using namespace Qt::StringLiterals;
 
@@ -140,6 +150,90 @@ private Q_SLOTS:
         ParseResult::Status::Ok);
     QVERIFY(options.relativePos);
     QCOMPARE(options.xpos, -180);
+  }
+
+  void singleInstanceFlag() {
+    Options options;
+    QCOMPARE(parse({}, options).status, ParseResult::Status::Ok);
+    QVERIFY(options.singleInstance);
+    QCOMPARE(parse({u"--no-single-instance"_s}, options).status,
+             ParseResult::Status::Ok);
+    QVERIFY(!options.singleInstance);
+  }
+
+  void singleInstanceLock() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(u"test.lock"_s);
+
+    // A leftover file nobody holds a lock on doesn't count.
+    {
+      QFile stale(path);
+      QVERIFY(stale.open(QIODevice::WriteOnly));
+      stale.write("12345\n");
+    }
+
+    {
+      SingleInstanceLock first(path);
+      QCOMPARE(first.tryAcquire(), SingleInstanceLock::Result::Acquired);
+      QCOMPARE(first.tryAcquire(), SingleInstanceLock::Result::Acquired);
+
+      // flock locks belong to the open file, so a second open conflicts
+      // even within one process.
+      SingleInstanceLock second(path);
+      QCOMPARE(second.tryAcquire(), SingleInstanceLock::Result::AlreadyRunning);
+    }
+
+    // Released when the holder goes away.
+    SingleInstanceLock third(path);
+    QCOMPARE(third.tryAcquire(), SingleInstanceLock::Result::Acquired);
+  }
+
+  void singleInstanceLockCrash() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(u"test.lock"_s);
+    const QByteArray nativePath = QFile::encodeName(path);
+
+    int ready[2];
+    QCOMPARE(::pipe(ready), 0);
+    const pid_t child = ::fork();
+    QVERIFY(child >= 0);
+    if (child == 0) {
+      // Child: take the lock, report, then wait to be killed. Only
+      // async-signal-safe calls here.
+      const int fd = ::open(nativePath.constData(), O_RDWR | O_CREAT, 0600);
+      const char ok = (fd >= 0 && ::flock(fd, LOCK_EX | LOCK_NB) == 0);
+      [[maybe_unused]] const ssize_t n = ::write(ready[1], &ok, 1);
+      for (;;) {
+        ::pause();
+      }
+    }
+    ::close(ready[1]);
+    char ok = 0;
+    QCOMPARE(::read(ready[0], &ok, 1), ssize_t(1));
+    ::close(ready[0]);
+    QVERIFY(ok);
+
+    {
+      SingleInstanceLock lock(path);
+      QCOMPARE(lock.tryAcquire(), SingleInstanceLock::Result::AlreadyRunning);
+    }
+
+    // Simulate a crash: the file stays, but the kernel drops the lock.
+    QCOMPARE(::kill(child, SIGKILL), 0);
+    int status = 0;
+    QCOMPARE(::waitpid(child, &status, 0), child);
+    QVERIFY(QFile::exists(path));
+
+    SingleInstanceLock lock(path);
+    QCOMPARE(lock.tryAcquire(), SingleInstanceLock::Result::Acquired);
+  }
+
+  void singleInstanceLockError() {
+    SingleInstanceLock lock(u"/nonexistent-dir/textclock-ng.lock"_s);
+    QCOMPARE(lock.tryAcquire(), SingleInstanceLock::Result::Error);
+    QVERIFY(!lock.errorString().isEmpty());
   }
 
   void placement_data() {

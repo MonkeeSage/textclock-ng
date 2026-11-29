@@ -2,8 +2,10 @@
 #include "clockwidget.h"
 #include "options.h"
 #include "platform.h"
+#include "singleinstance.h"
 
 #include <QApplication>
+#include <QDebug>
 #include <QIcon>
 
 #include <cstdio>
@@ -33,6 +35,24 @@ int main(int argc, char *argv[]) {
     return 1;
   case ParseResult::Status::Ok:
     break;
+  }
+
+  // Held until exit. If the check itself fails (e.g. no writable runtime
+  // dir), run anyway rather than refuse to start.
+  SingleInstanceLock lock(SingleInstanceLock::defaultPath());
+  if (options.singleInstance) {
+    switch (lock.tryAcquire()) {
+    case SingleInstanceLock::Result::Acquired:
+      break;
+    case SingleInstanceLock::Result::AlreadyRunning:
+      std::fputs("textclock-ng: already running\n", stderr);
+      return 0;
+    case SingleInstanceLock::Result::Error:
+      qWarning().noquote()
+          << u"textclock-ng: skipping single-instance check: %1"_s.arg(
+                 lock.errorString());
+      break;
+    }
   }
 
   ClockWidget clock(options);

@@ -164,6 +164,9 @@ ParseResult parseOptions(const QStringList &arguments, Options &options) {
   addFlag(parser, u"is-dock"_s,
           u"Mark the window as a dock (_NET_WM_WINDOW_TYPE_DOCK); X11 only"_s,
           defaults.isDock);
+  addFlag(parser, u"single-instance"_s,
+          u"Exit at once if textclock-ng is already running"_s,
+          defaults.singleInstance);
 #ifdef TEXTCLOCK_HAVE_LAYER_SHELL
   addFlag(parser, u"layer-shell"_s,
           u"On Wayland, use the layer-shell protocol for positioning and "
@@ -230,6 +233,8 @@ ParseResult parseOptions(const QStringList &arguments, Options &options) {
   result.isDock = flagValue(parser, u"is-dock"_s, defaults.isDock);
   result.relativePos =
       flagValue(parser, u"relative-pos"_s, defaults.relativePos);
+  result.singleInstance =
+      flagValue(parser, u"single-instance"_s, defaults.singleInstance);
 #ifdef TEXTCLOCK_HAVE_LAYER_SHELL
   result.layerShell = flagValue(parser, u"layer-shell"_s, defaults.layerShell);
 #else

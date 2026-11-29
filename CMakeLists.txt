@@ -90,6 +90,8 @@ add_library(textclock-core STATIC
     src/options.h
     src/placement.cpp
     src/placement.h
+    src/singleinstance.cpp
+    src/singleinstance.h
     src/timeformatter.cpp
     src/timeformatter.h)
 target_include_directories(textclock-core PUBLIC src)

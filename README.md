@@ -85,6 +85,7 @@ Usage: textclock-ng [options]
   --skip-taskbar, --no-skip-taskbar Keep out of taskbar and pager; X11 only (default: off)
   --relative-pos, --no-relative-pos Negative --xpos/--ypos count from the right/bottom edge (default: off)
   --is-dock, --no-is-dock           Dock window type; X11 only (default: off)
+  --single-instance, --no-single-instance  Exit if already running (default: on)
   --layer-shell, --no-layer-shell   Use layer-shell on Wayland (default: on, if built in)
 ```
 
@@ -120,6 +121,16 @@ color unless `--border-color` is given. Since the window has no
 decorations, this makes it easier to spot. `--border-color` and
 `--border-size` turn the border on by themselves; `--no-border` turns it
 off regardless.
+
+**Single instance**: by default a second `textclock-ng` exits immediately
+(status 0, with a note on stderr) if one is already running, so autostart
+and launcher entries can't stack up duplicate clocks. The check is an
+advisory `flock(2)` on `$XDG_RUNTIME_DIR/textclock-ng.lock`. The kernel
+releases it whenever the process exits, including crashes and `kill -9`,
+so a file left behind after a session crash never blocks the next start.
+The lock is per user, not per display. If the lock can't be checked at all
+(e.g. no writable runtime directory), textclock-ng warns and starts anyway.
+Use `--no-single-instance` to run several clocks at once.
 
 **Fonts**: if the requested family isn't installed, the system monospace
 font is used.

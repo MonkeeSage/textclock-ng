@@ -25,7 +25,8 @@ struct Options {
   bool border = false;
   std::optional<QColor> borderColor; // unset: same as fgColor
   int borderSize = 2;                // pixels
-  bool layerShell = true; // only meaningful with TEXTCLOCK_HAVE_LAYER_SHELL
+  bool layerShell = true;     // only meaningful with TEXTCLOCK_HAVE_LAYER_SHELL
+  bool singleInstance = true; // exit if another instance is running
 
   // Whether the user asked for these explicitly, so we only warn about
   // unsupported features the user actually requested.
