@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include "timezones.h"
+
 #include <QColor>
+#include <QList>
 #include <QString>
 #include <QStringList>
 
@@ -16,6 +19,9 @@ struct Options {
   int ypos = 0;
   bool relativePos = false; // negative x/ypos count from right/bottom
   QString timeFormat = QStringLiteral("ddd MMM dd hh:mm AP");
+  // One row per zone, each labelled. Empty: a single unlabelled row in
+  // local time.
+  QList<ClockZone> zones;
   bool tooltip = true;
   // e.g. "Friday, March 1, 2024 3:04 PM (CST)"
   QString tooltipFormat = QStringLiteral("dddd, MMMM d, yyyy h:mm AP (t)");
@@ -34,6 +40,8 @@ struct Options {
   // Whether the user asked for these explicitly, so we only warn about
   // unsupported features the user actually requested.
   bool positionRequested = false;
+  bool widthRequested = false; // otherwise grown to fit --multi-tz rows
+  bool heightRequested = false;
   bool onTopRequested = false;
 };
 

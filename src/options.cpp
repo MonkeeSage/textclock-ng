@@ -133,6 +133,12 @@ ParseResult parseOptions(const QStringList &arguments, Options &options) {
        u"Time format. Formats containing '%' use strftime(3), otherwise "
        "Qt QDateTime format (default: \"%1\")"_s.arg(defaults.timeFormat),
        u"format"_s},
+      {u"multi-tz"_s,
+       u"Show one row per time zone, each labelled in parentheses. A "
+       "comma-separated list of [LABEL=]ZONE, where ZONE is an IANA name, "
+       "a UTC offset (UTC+7), 'local' or the local zone's abbreviation; "
+       "e.g. 'UTC,CST,THA=Asia/Bangkok'"_s,
+       u"zones"_s},
       {u"tooltip-format"_s,
        u"Tooltip format, same syntax as --time-format; implies --tooltip "
        "(default: \"%1\")"_s.arg(defaults.tooltipFormat),
@@ -223,6 +229,10 @@ ParseResult parseOptions(const QStringList &arguments, Options &options) {
       return {ParseResult::Status::Error, u"--time-format must not be empty"_s};
     }
   }
+  if (parser.isSet(u"multi-tz"_s) &&
+      !parseZones(parser.value(u"multi-tz"_s), result.zones, error)) {
+    return {ParseResult::Status::Error, error};
+  }
   if (parser.isSet(u"tooltip-format"_s)) {
     result.tooltipFormat = parser.value(u"tooltip-format"_s);
     if (result.tooltipFormat.isEmpty()) {
@@ -259,6 +269,8 @@ ParseResult parseOptions(const QStringList &arguments, Options &options) {
 #endif
 
   result.positionRequested = parser.isSet(u"xpos"_s) || parser.isSet(u"ypos"_s);
+  result.widthRequested = parser.isSet(u"width"_s);
+  result.heightRequested = parser.isSet(u"height"_s);
   result.onTopRequested = parser.isSet(u"on-top"_s) && result.onTop;
 
   options = result;

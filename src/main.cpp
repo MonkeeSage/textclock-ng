@@ -55,6 +55,7 @@ int main(int argc, char *argv[]) {
     }
   }
 
+  fitToRows(options);
   ClockWidget clock(options);
   clock.setWindowTitle(u"textclock-ng"_s);
   clock.setWindowIcon(QIcon::fromTheme(u"clock"_s));

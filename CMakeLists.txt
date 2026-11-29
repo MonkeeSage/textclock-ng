@@ -92,6 +92,8 @@ add_library(textclock-core STATIC
     src/placement.h
     src/singleinstance.cpp
     src/singleinstance.h
+    src/timezones.cpp
+    src/timezones.h
     src/timeformatter.cpp
     src/timeformatter.h)
 target_include_directories(textclock-core PUBLIC src)

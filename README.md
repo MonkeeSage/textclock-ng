@@ -75,6 +75,7 @@ Usage: textclock-ng [options]
   --xpos <pixels>         Window X position (default: 0). X11 or layer-shell only.
   --ypos <pixels>         Window Y position (default: 0). X11 or layer-shell only.
   --time-format <format>  Time format (default: "ddd MMM dd hh:mm AP")
+  --multi-tz <zones>      One row per time zone, e.g. "UTC,CST,THA=Asia/Bangkok"
   --tooltip-format <format>  Tooltip format; implies --tooltip (default: "dddd, MMMM d, yyyy h:mm AP (t)")
   --font <family>         Font family (default: "Cascadia Mono")
   --font-size <pixels>    Font size in pixels (default: 13)
@@ -117,6 +118,35 @@ formats, so formats from the original textclock keep working
 (`--time-format 'ddd MMM dd hh:mm AP'`). Both use the current locale. A
 Qt format that needs a literal `%` will be mistaken for strftime; use
 strftime syntax (`%%`) for those instead.
+
+**Multiple time zones**: `--multi-tz` takes a comma-separated list and
+shows one row per zone, in that order, each followed by the zone in
+parentheses (whether or not `--time-format` includes it):
+
+```
+textclock-ng --multi-tz 'UTC,CST,THA=Asia/Bangkok'
+```
+
+```
+Sun Nov 29 02:05 PM (UTC)
+Sun Nov 29 08:05 AM (CST)
+Sun Nov 29 09:05 PM (THA)
+```
+
+Each entry is `ZONE` or `LABEL=ZONE`, where `ZONE` is one of:
+
+- an IANA name such as `Asia/Bangkok` or `America/Chicago`
+  (see `timedatectl list-timezones`),
+- a UTC offset such as `UTC`, `UTC+7` or `UTC-03:30`,
+- `local`, or an abbreviation of your local zone (e.g. `CST` if your system
+  is on US Central time), both meaning the system time zone.
+
+Other abbreviations aren't accepted because they're ambiguous (`CST` is
+also China and Cuba Standard Time), and many zones have none: tzdata calls
+Bangkok `+07`. Without a label, the parentheses show the zone's current
+abbreviation, which follows daylight saving time (`CST`/`CDT`); a label is
+shown as is. Unless `--width`/`--height` are given, the window grows to
+fit the rows. Hovering over a row shows that zone's tooltip.
 
 **Tooltip**: hovering over the clock shows a longer form of the time, by
 default like `Tuesday, March 5, 2024 2:07 PM (CST)`. `--tooltip-format`

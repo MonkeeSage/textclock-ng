@@ -12,6 +12,8 @@ public:
 
   explicit TimeFormatter(QString format);
 
+  // Formats `dateTime` in its own time zone: local time, or whatever zone
+  // it was converted to with QDateTime::toTimeZone().
   QString format(const QDateTime &dateTime) const;
 
   Syntax syntax() const { return m_syntax; }

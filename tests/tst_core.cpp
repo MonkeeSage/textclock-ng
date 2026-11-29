@@ -3,6 +3,7 @@
 #include "placement.h"
 #include "singleinstance.h"
 #include "timeformatter.h"
+#include "timezones.h"
 
 #include <QFile>
 #include <QLocale>
@@ -327,6 +328,9 @@ private Q_SLOTS:
     QTest::newRow("empty format") << QStringList{u"--time-format="_s};
     QTest::newRow("empty tooltip format")
         << QStringList{u"--tooltip-format="_s};
+    QTest::newRow("unknown zone") << QStringList{u"--multi-tz=UTC,THA"_s};
+    QTest::newRow("empty zone") << QStringList{u"--multi-tz=UTC,,local"_s};
+    QTest::newRow("empty label") << QStringList{u"--multi-tz==UTC"_s};
   }
 
   void errors() {
@@ -381,6 +385,102 @@ private Q_SLOTS:
     const QDateTime when =
         QDateTime::fromSecsSinceEpoch(1709647629, QTimeZone::UTC);
     QCOMPARE(formatter.format(when.toLocalTime()), expected);
+  }
+
+  void formatterInZone_data() {
+    QTest::addColumn<QString>("format");
+    QTest::addColumn<QString>("expected");
+
+    // 2024-03-05 14:07:09 UTC is 21:07:09 in Bangkok (+07, no DST).
+    QTest::newRow("qt") << u"ddd HH:mm t"_s << u"Tue 21:07 +07"_s;
+    QTest::newRow("strftime")
+        << u"%a %H:%M:%S %Z %z"_s << u"Tue 21:07:09 +07 +0700"_s;
+    // Would be off by 7 hours if strftime were left to compute it.
+    QTest::newRow("strftime %s") << u"%s %%s"_s << u"1709647629 %s"_s;
+    QTest::newRow("strftime %j %u") << u"%j %u"_s << u"065 2"_s;
+  }
+
+  void formatterInZone() {
+    QFETCH(QString, format);
+    QFETCH(QString, expected);
+
+    const QDateTime when =
+        QDateTime::fromSecsSinceEpoch(1709647629, QTimeZone::UTC)
+            .toTimeZone(QTimeZone("Asia/Bangkok"));
+    QCOMPARE(TimeFormatter(format).format(when), expected);
+  }
+
+  void parseZones_data() {
+    QTest::addColumn<QString>("input");
+    QTest::addColumn<QStringList>("labels"); // labelAt() at the test time
+    QTest::addColumn<QStringList>("times");  // HH:mm in each zone
+
+    QTest::newRow("iana") << u"UTC,Asia/Bangkok"_s
+                          << QStringList{u"UTC"_s, u"+07"_s}
+                          << QStringList{u"14:07"_s, u"21:07"_s};
+    QTest::newRow("label") << u"THA=Asia/Bangkok"_s << QStringList{u"THA"_s}
+                           << QStringList{u"21:07"_s};
+    QTest::newRow("offset") << u"UTC+5:30"_s << QStringList{u"UTC+05:30"_s}
+                            << QStringList{u"19:37"_s};
+    QTest::newRow("spaces, local")
+        << u" local , Home = local "_s << QStringList{u"UTC"_s, u"Home"_s}
+        << QStringList{u"14:07"_s, u"14:07"_s};
+    QTest::newRow("dst follows date")
+        << u"America/Chicago"_s << QStringList{u"CST"_s}
+        << QStringList{u"08:07"_s};
+  }
+
+  void parseZones() {
+    QFETCH(QString, input);
+    QFETCH(QStringList, labels);
+    QFETCH(QStringList, times);
+
+    QList<ClockZone> zones;
+    QString error;
+    QVERIFY2(::parseZones(input, zones, error), qPrintable(error));
+    QCOMPARE(zones.size(), labels.size());
+    const QDateTime when =
+        QDateTime::fromSecsSinceEpoch(1709647629, QTimeZone::UTC);
+    for (qsizetype i = 0; i < zones.size(); ++i) {
+      const QDateTime converted = zones.at(i).convert(when);
+      QCOMPARE(zones.at(i).labelAt(converted), labels.at(i));
+      QCOMPARE(converted.toString(u"HH:mm"_s), times.at(i));
+    }
+  }
+
+  void parseZonesDst() {
+    QList<ClockZone> zones;
+    QString error;
+    QVERIFY(::parseZones(u"America/Chicago"_s, zones, error));
+    const QDateTime summer(QDate(2024, 7, 1), QTime(12, 0), QTimeZone::UTC);
+    QCOMPARE(zones.first().labelAt(zones.first().convert(summer)), u"CDT"_s);
+    QCOMPARE(zones.first().decorate(u"x"_s, zones.first().convert(summer)),
+             u"x (CDT)"_s);
+  }
+
+  void parseZonesErrors() {
+    QList<ClockZone> zones{ClockZone{}};
+    QString error;
+    QVERIFY(!::parseZones(u"UTC,JST"_s, zones, error));
+    QCOMPARE(zones.size(), 1); // untouched on error
+    QVERIFY2(error.contains(u"'JST'"_s), qPrintable(error));
+    QVERIFY2(error.contains(u"Asia/Tokyo"_s), qPrintable(error)); // a hint
+  }
+
+  void multiTzOption() {
+    Options options;
+    QCOMPARE(parse({}, options).status, ParseResult::Status::Ok);
+    QVERIFY(options.zones.isEmpty());
+    QVERIFY(!options.widthRequested && !options.heightRequested);
+    QCOMPARE(parse({u"--multi-tz"_s, u"UTC,THA=Asia/Bangkok"_s, u"--height"_s,
+                    u"60"_s},
+                   options)
+                 .status,
+             ParseResult::Status::Ok);
+    QCOMPARE(options.zones.size(), 2);
+    QCOMPARE(options.zones.at(1).label, u"THA"_s);
+    QVERIFY(!options.widthRequested);
+    QVERIFY(options.heightRequested);
   }
 };
 
