@@ -1,0 +1,47 @@
+# Maintainer: MonkeeSage <monkeesage@gmail.com>
+
+pkgname=textclock-ng-git
+_pkgname=textclock-ng
+pkgver=0.1.0.r1.g1364aea
+pkgrel=1
+pkgdesc="A small window that shows the time as text (Qt 6, X11 and Wayland)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/MonkeeSage/textclock-ng"
+license=('MIT')
+# qt6-wayland is the Wayland platform plugin; it's loaded at runtime rather
+# than linked, so namcap reports it as possibly unneeded.
+depends=('glibc' 'layer-shell-qt' 'libgcc' 'libstdc++' 'libxcb' 'qt6-base'
+         'qt6-wayland')
+makedepends=('cmake' 'git')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+source=("$_pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_pkgname"
+  # <project version>.r<commit count>.g<short hash>, e.g. 0.1.0.r1.g1364aea
+  local version
+  version=$(sed -nE '/^project\(/,/\)/s/^[[:space:]]*VERSION[[:space:]]+([0-9.]+).*/\1/p' CMakeLists.txt)
+  printf '%s.r%s.g%s' "$version" "$(git rev-list --count HEAD)" \
+    "$(git rev-parse --short=7 HEAD)"
+}
+
+build() {
+  cmake -B build -S "$_pkgname" \
+    -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DTEXTCLOCK_X11=ON \
+    -DTEXTCLOCK_LAYER_SHELL=ON \
+    -Wno-dev
+  cmake --build build
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 "$_pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

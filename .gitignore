@@ -3,3 +3,11 @@
 /CMakeUserPresets.json
 /compile_commands.json
 /.cache/
+
+# makepkg artifacts
+/arch/*/src/
+/arch/*/pkg/
+/arch/*/textclock-ng/
+/arch/*/*.pkg.tar*
+/arch/*/*.src.tar*
+/arch/*/*.log
