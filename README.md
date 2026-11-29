@@ -75,10 +75,12 @@ Usage: textclock-ng [options]
   --xpos <pixels>         Window X position (default: 0). X11 or layer-shell only.
   --ypos <pixels>         Window Y position (default: 0). X11 or layer-shell only.
   --time-format <format>  Time format (default: "ddd MMM dd hh:mm AP")
+  --tooltip-format <format>  Tooltip format; implies --tooltip (default: "dddd, MMMM d, yyyy h:mm AP (t)")
   --font <family>         Font family (default: "Cascadia Mono")
   --font-size <pixels>    Font size in pixels (default: 13)
   --border-color <color>  Border color; implies --border (default: same as --fg-color)
   --border-size <pixels>  Border width in pixels; implies --border (default: 2)
+  --tooltip, --no-tooltip           Show a tooltip on hover (default: on)
   --bold, --no-bold                 Bold font (default: on)
   --border, --no-border             Draw a border around the window (default: off)
   --on-top, --no-on-top             Keep above other windows (default: on)
@@ -115,6 +117,14 @@ formats, so formats from the original textclock keep working
 (`--time-format 'ddd MMM dd hh:mm AP'`). Both use the current locale. A
 Qt format that needs a literal `%` will be mistaken for strftime; use
 strftime syntax (`%%`) for those instead.
+
+**Tooltip**: hovering over the clock shows a longer form of the time, by
+default like `Tuesday, March 5, 2024 2:07 PM (CST)`. `--tooltip-format`
+takes the same Qt or strftime syntax as `--time-format` (in Qt formats
+`t` is the time zone abbreviation, like strftime's `%Z`) and turns the
+tooltip on by itself; `--no-tooltip` turns it off regardless. An open
+tooltip updates when the clock does, so seconds in the tooltip only tick
+if `--time-format` shows seconds too.
 
 **Border**: `--border` draws a border inside the window edge, in the text
 color unless `--border-color` is given. Since the window has no

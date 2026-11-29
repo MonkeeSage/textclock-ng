@@ -133,6 +133,10 @@ ParseResult parseOptions(const QStringList &arguments, Options &options) {
        u"Time format. Formats containing '%' use strftime(3), otherwise "
        "Qt QDateTime format (default: \"%1\")"_s.arg(defaults.timeFormat),
        u"format"_s},
+      {u"tooltip-format"_s,
+       u"Tooltip format, same syntax as --time-format; implies --tooltip "
+       "(default: \"%1\")"_s.arg(defaults.tooltipFormat),
+       u"format"_s},
       {u"font"_s,
        u"Font family; falls back to the system monospace font "
        "(default: \"%1\")"_s.arg(defaults.fontFamily),
@@ -151,6 +155,8 @@ ParseResult parseOptions(const QStringList &arguments, Options &options) {
   });
   addFlag(parser, u"border"_s, u"Draw a border around the window"_s,
           defaults.border);
+  addFlag(parser, u"tooltip"_s, u"Show the time in a tooltip on hover"_s,
+          defaults.tooltip);
   addFlag(parser, u"bold"_s, u"Use a bold font"_s, defaults.bold);
   addFlag(parser, u"on-top"_s, u"Keep the window above other windows"_s,
           defaults.onTop);
@@ -217,6 +223,13 @@ ParseResult parseOptions(const QStringList &arguments, Options &options) {
       return {ParseResult::Status::Error, u"--time-format must not be empty"_s};
     }
   }
+  if (parser.isSet(u"tooltip-format"_s)) {
+    result.tooltipFormat = parser.value(u"tooltip-format"_s);
+    if (result.tooltipFormat.isEmpty()) {
+      return {ParseResult::Status::Error,
+              u"--tooltip-format must not be empty"_s};
+    }
+  }
   if (parser.isSet(u"font"_s)) {
     result.fontFamily = parser.value(u"font"_s);
   }
@@ -227,6 +240,10 @@ ParseResult parseOptions(const QStringList &arguments, Options &options) {
       flagValue(parser, u"border"_s,
                 defaults.border || parser.isSet(u"border-color"_s) ||
                     parser.isSet(u"border-size"_s));
+  // --tooltip-format implies --tooltip, unless --no-tooltip.
+  result.tooltip =
+      flagValue(parser, u"tooltip"_s,
+                defaults.tooltip || parser.isSet(u"tooltip-format"_s));
   result.onTop = flagValue(parser, u"on-top"_s, defaults.onTop);
   result.skipTaskbar =
       flagValue(parser, u"skip-taskbar"_s, defaults.skipTaskbar);

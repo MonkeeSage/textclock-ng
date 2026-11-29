@@ -2,9 +2,11 @@
 #include "clockwidget.h"
 
 #include <QDateTime>
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QToolTip>
 #include <QWindow>
 
 #include <algorithm>
@@ -31,6 +33,9 @@ ClockWidget::ClockWidget(const Options &options, QWidget *parent)
       m_borderColor(options.borderColor.value_or(options.fgColor)),
       m_borderSize(options.border ? options.borderSize : 0) {
   setFixedSize(options.width, options.height);
+  if (options.tooltip) {
+    m_tooltipFormatter.emplace(options.tooltipFormat);
+  }
 
   QFont font(options.fontFamily);
   font.setStyleHint(QFont::Monospace);
@@ -57,6 +62,11 @@ void ClockWidget::tick() {
   if (text != m_text) {
     m_text = text;
     update();
+    // Keep an open tooltip current too. It refreshes at the clock's own
+    // rate, so seconds in the tooltip only tick if the clock shows them.
+    if (m_tooltipFormatter && QToolTip::isVisible() && underMouse()) {
+      showToolTip(m_tooltipPos);
+    }
   }
   scheduleNextTick();
 }
@@ -69,6 +79,25 @@ void ClockWidget::scheduleNextTick() {
   const int period = m_formatter.showsSeconds() ? 1000 : 60 * 1000;
   const int untilBoundary = period - msIntoPeriod + tickSlackMs;
   m_timer.start(std::min(untilBoundary, maxTickIntervalMs));
+}
+
+bool ClockWidget::event(QEvent *event) {
+  if (event->type() == QEvent::ToolTip) {
+    // Format on demand rather than via setToolTip(), so the text is
+    // current whenever it appears.
+    if (m_tooltipFormatter) {
+      showToolTip(static_cast<QHelpEvent *>(event)->globalPos());
+    }
+    return true;
+  }
+  return QWidget::event(event);
+}
+
+void ClockWidget::showToolTip(const QPoint &globalPos) {
+  m_tooltipPos = globalPos;
+  QToolTip::showText(globalPos,
+                     m_tooltipFormatter->format(QDateTime::currentDateTime()),
+                     this);
 }
 
 void ClockWidget::paintEvent(QPaintEvent * /*event*/) {

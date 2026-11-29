@@ -141,6 +141,37 @@ private Q_SLOTS:
     }
   }
 
+  void tooltip_data() {
+    QTest::addColumn<QStringList>("args");
+    QTest::addColumn<bool>("tooltip");
+    QTest::addColumn<QString>("format");
+
+    const QString defaultFormat = Options().tooltipFormat;
+    QTest::newRow("default on") << QStringList{} << true << defaultFormat;
+    QTest::newRow("--no-tooltip")
+        << QStringList{u"--no-tooltip"_s} << false << defaultFormat;
+    QTest::newRow("format")
+        << QStringList{u"--tooltip-format"_s, u"%c"_s} << true << u"%c"_s;
+    // Like --no-border, --no-tooltip wins over the implication in any order.
+    QTest::newRow("--no-tooltip after format")
+        << QStringList{u"--tooltip-format"_s, u"%c"_s, u"--no-tooltip"_s}
+        << false << u"%c"_s;
+    QTest::newRow("--no-tooltip before format")
+        << QStringList{u"--no-tooltip"_s, u"--tooltip-format"_s, u"%c"_s}
+        << false << u"%c"_s;
+  }
+
+  void tooltip() {
+    QFETCH(QStringList, args);
+    QFETCH(bool, tooltip);
+    QFETCH(QString, format);
+
+    Options options;
+    QCOMPARE(parse(args, options).status, ParseResult::Status::Ok);
+    QCOMPARE(options.tooltip, tooltip);
+    QCOMPARE(options.tooltipFormat, format);
+  }
+
   void relativePosFlag() {
     Options options;
     QCOMPARE(parse({}, options).status, ParseResult::Status::Ok);
@@ -294,6 +325,8 @@ private Q_SLOTS:
     QTest::newRow("unknown") << QStringList{u"--frobnicate"_s};
     QTest::newRow("positional") << QStringList{u"extra"_s};
     QTest::newRow("empty format") << QStringList{u"--time-format="_s};
+    QTest::newRow("empty tooltip format")
+        << QStringList{u"--tooltip-format="_s};
   }
 
   void errors() {
@@ -323,6 +356,9 @@ private Q_SLOTS:
     // 2024-03-05 14:07:09 UTC (tests run with TZ=UTC, LC_ALL=C).
     QTest::newRow("qt default") << u"ddd MMM dd hh:mm AP"_s << false << false
                                 << u"Tue Mar 05 02:07 PM"_s;
+    QTest::newRow("qt tooltip default")
+        << Options().tooltipFormat << false << false
+        << u"Tuesday, March 5, 2024 2:07 PM (UTC)"_s;
     QTest::newRow("qt seconds")
         << u"HH:mm:ss"_s << false << true << u"14:07:09"_s;
     QTest::newRow("strftime old default")

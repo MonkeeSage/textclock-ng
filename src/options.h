@@ -16,6 +16,9 @@ struct Options {
   int ypos = 0;
   bool relativePos = false; // negative x/ypos count from right/bottom
   QString timeFormat = QStringLiteral("ddd MMM dd hh:mm AP");
+  bool tooltip = true;
+  // e.g. "Friday, March 1, 2024 3:04 PM (CST)"
+  QString tooltipFormat = QStringLiteral("dddd, MMMM d, yyyy h:mm AP (t)");
   QString fontFamily = QStringLiteral("Cascadia Mono");
   int fontSize = 13; // pixels
   bool bold = true;
